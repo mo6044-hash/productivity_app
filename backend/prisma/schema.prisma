@@ -1,0 +1,169 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  passwordHash String @map("password_hash")
+  timezone  String   @default("UTC")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tasks     Task[]
+  deadlines Deadline[]
+  events    Event[]
+  classes   Class[]
+  reminders Reminder[]
+
+  @@map("users")
+}
+
+model Task {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  title            String
+  status           TaskStatus @default(TODO)
+  priority         Priority  @default(MEDIUM)
+  estimatedDuration Int?     @map("estimated_duration") // minutes
+  dueDate          DateTime? @map("due_date")
+  startTime        DateTime? @map("start_time")
+  hardDeadline     Boolean   @default(false) @map("hard_deadline")
+  classId          String?   @map("class_id")
+  recurrenceRule   String?   @map("recurrence_rule")
+  tags             String[]
+  notes            String?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class            Class?    @relation(fields: [classId], references: [id], onDelete: SetNull)
+  linkedDeadlines  Deadline[] @relation("DeadlineTasks")
+  linkedEvents     Event[]    @relation("EventTasks")
+
+  @@map("tasks")
+}
+
+model Deadline {
+  id               String        @id @default(cuid())
+  userId           String        @map("user_id")
+  title            String
+  dueDatetime      DateTime      @map("due_datetime")
+  type             DeadlineType
+  severity         DeadlineSeverity @default(SOFT)
+  reminderOffsets  String[]      @map("reminder_offsets") // e.g. ["7d", "3d", "24h", "1h"]
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkedTasks      Task[]        @relation("DeadlineTasks")
+
+  @@map("deadlines")
+}
+
+model Event {
+  id               String        @id @default(cuid())
+  userId           String        @map("user_id")
+  title            String
+  startDatetime    DateTime      @map("start_datetime")
+  endDatetime      DateTime      @map("end_datetime")
+  location         String?
+  category         EventCategory
+  recurring        Boolean       @default(false)
+  recurrenceRule   String?       @map("recurrence_rule")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkedTasks      Task[]        @relation("EventTasks")
+
+  @@map("events")
+}
+
+model Class {
+  id               String        @id @default(cuid())
+  userId           String        @map("user_id")
+  name             String
+  instructor       String?
+  meetingTimes     String[]      @map("meeting_times") // JSON array of time strings
+  term             String?
+  color            String        @default("#3B82F6")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks            Task[]
+
+  @@map("classes")
+}
+
+model Reminder {
+  id               String        @id @default(cuid())
+  userId           String        @map("user_id")
+  triggerDatetime  DateTime?     @map("trigger_datetime")
+  triggerCondition String?       @map("trigger_condition")
+  message          String
+  linkedType       ReminderLinkedType @map("linked_type")
+  linkedId         String?       @map("linked_id")
+  deliveryMethod   DeliveryMethod @default(IN_APP) @map("delivery_method")
+  delivered        Boolean       @default(false)
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reminders")
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  DEFERRED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DeadlineType {
+  ASSIGNMENT
+  EXAM
+  APPLICATION
+  PAYMENT
+  PERSONAL
+}
+
+enum DeadlineSeverity {
+  SOFT
+  HARD
+}
+
+enum EventCategory {
+  CLASS
+  MEETING
+  SOCIAL
+  PERSONAL
+}
+
+enum ReminderLinkedType {
+  TASK
+  DEADLINE
+  EVENT
+}
+
+enum DeliveryMethod {
+  PUSH
+  EMAIL
+  IN_APP
+}
+
